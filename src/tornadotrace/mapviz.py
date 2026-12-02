@@ -49,7 +49,7 @@ def overlays(ax, ev, crs, extent):
     pts = Path("data/dat_raw/greenfield_points.geojson")
     if pts.exists():
         p = gpd.read_file(pts).to_crs(crs)
-        p.plot(ax=ax, color="white", edgecolor="#111827", markersize=6, lw=0.4)
+        p.plot(ax=ax, color="none", edgecolor="#111827", markersize=5, lw=0.4)
     ax.set_xlim(extent[0], extent[1]); ax.set_ylim(extent[2], extent[3])
     ax.set_xticks([]); ax.set_yticks([])
 
@@ -61,6 +61,8 @@ def main(argv=None):
     p.add_argument("--indices", nargs="+", default=["ndmi", "ndvi"])
     p.add_argument("--background-date", default="2024-05-18")
     p.add_argument("--zlim", type=float, default=6)
+    p.add_argument("--core-m", type=float, default=250, help="zone for legend percentages")
+    p.add_argument("--keep-crop", action="store_true", help="also show cropland pixels")
     a = p.parse_args(argv)
 
     ev = Path(a.out) / a.event
@@ -70,10 +72,16 @@ def main(argv=None):
     tr = Affine(*grid["transform_10m"]) * Affine.translation(c, r)
     extent = [tr.c, tr.c + w * tr.a, tr.f + h * tr.e, tr.f]
     bg = background(ev, a.background_date)
+    win = (slice(r, r + h), slice(c, c + w))
+    lc = rasterio.open(ev / "strata" / "landcover_10m.tif").read(1)[win]
+    dist = rasterio.open(ev / "strata" / "dist_10m.tif").read(1)[win]
+    crop = (lc == 40) if not a.keep_crop else np.zeros(lc.shape, bool)
+    core = (dist <= a.core_m) & ~crop
 
     for ix in a.indices:
         snap = np.load(rd / f"town_zsnap_{ix}.npz")
         z = snap["z"] * (-SIGN[ix])  # damage negative for every index
+        z[:, crop] = np.nan  # cropland: rotation dominates, per-pixel model not meaningful
         labels = list(snap["labels"])
         fig, axs = plt.subplots(3, 3, figsize=(13, 13.6), constrained_layout=True)
         for ax, zi, lab in zip(axs.ravel(), z, labels):
@@ -93,6 +101,7 @@ def main(argv=None):
 
         with rasterio.open(rd / f"town_recovery_days_{ix}.tif") as s:
             rec = s.read(1)
+        rec[crop] = np.nan
         cat = np.full(rec.shape, np.nan)
         months = rec / 30.44
         for k, (lo, hi, _) in enumerate(BINS):
@@ -105,17 +114,19 @@ def main(argv=None):
         ax.imshow(np.ma.masked_invalid(cat), extent=extent, cmap=cmap,
                   norm=BoundaryNorm(np.arange(-0.5, len(BINS) + 1), cmap.N), interpolation="nearest")
         overlays(ax, ev, grid["crs"], extent)
-        n_d = int(np.isfinite(rec).sum())
-        counts = [int(np.nansum(cat == k)) for k in range(len(BINS) + 1)]
+        dmg_core = np.isfinite(rec) & core
+        n_d = int(dmg_core.sum())
+        counts = [int(((cat == k) & core).sum()) for k in range(len(BINS) + 1)]
         handles = [Patch(color=SEQ[k], label=f"recovered {lab}  ({100 * counts[k] / n_d:.0f}%)")
                    for k, (_, _, lab) in enumerate(BINS)]
         handles.append(Patch(color=NOT_REC, label=f"not recovered by Nov 2026  "
                                                   f"({100 * counts[-1] / n_d:.0f}%)"))
         ax.legend(handles=handles, loc="lower right", fontsize=9, framealpha=0.92,
-                  title=f"damaged pixels: {n_d:,} (10 m)")
+                  title=f"within {a.core_m:g} m of track: {n_d:,} damaged px\n"
+                        f"({100 * n_d / core.sum():.0f}% of non-crop px)")
         ax.set_title(f"{a.event}: time for each damaged pixel's {ix.upper()} to return to its "
                      f"normal seasonal range\n(recovery accepted only if normal through a later "
-                     f"leaf-on season; uncoloured = not flagged as damaged)", fontsize=11, color=INK)
+                     f"leaf-on season; uncoloured = not flagged; cropland not shown)", fontsize=11, color=INK)
         fig.savefig(rd / f"town_recovery_{ix}.png", dpi=120)
         plt.close(fig)
         print(f"{ix}: damaged {n_d} px; " + ", ".join(
