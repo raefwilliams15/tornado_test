@@ -24,6 +24,30 @@
   - Check Earth Search collection `sentinel-2-c1-l2a` (reprocessed, uniform baseline) as an alternative to `sentinel-2-l2a`.
   - Benchmark: single-threaded GDAL/BLAS per worker, record node names on Nautilus, consider the Karp-Flatt metric for the serial fraction, and let workers also print timing JSON to stdout.
 
+**2026-12-02 (later): scope change to a recovery time series.** Supersedes the 3-window
+design and the "cut" list in Section 1 where they conflict.
+- **Question:** how does Greenfield recover over time (1 wk, 1 mo, 2 mo, 3, 6, 12, 18, 24 mo,
+  and now ~30 mo), for trees/greenery, buildings, debris/ground and cropland (cropland mainly a
+  sanity check: it is replanted every year).
+- **Imagery:** every usable Sentinel-2 scene Jan 2021 -> now (C1 collection; 2022 is nearly
+  missing from C1, so 2022 is filled from `sentinel-2-l2a`; check for a step at the seam).
+  Indices: NDVI, NDMI, NDBI, BSI (bare soil), tasseled-cap brightness/greenness/wetness.
+- **Strata:** ESA WorldCover 2021 (pre-event, 10 m) classes x zones: core (<=250 m from DAT
+  track), mid (250-1000 m), control (same class, 2-5 km from the track), town box.
+- **Methods (both, compared):** (1) matched-control curves: damaged minus control per class and
+  index per scene; (2) per-pixel harmonic (seasonal) model fitted on Jan 2021 - May 2024,
+  post-event residuals, recovery = residual back within normal variation -> recovery-time map.
+- **Buildings (back in scope):** DAT damage points (layer 0, EF per structure; 147 near town,
+  100 single-family homes) + Overture building footprints + NAIP 2023 (0.3 m, pre-event) +
+  post-event high-res imagery if a source is verified (USDA NAIP service, NOAA emergency imagery).
+  Earth Search NAIP is requester-pays and has nothing after Oct 2023.
+- **Deliverables:** recovery curves, recovery maps, building-level table, summary table.
+- **Validation:** DAT damage points.
+- **Priority:** recovery analysis and the Nautilus benchmark weigh equally; the time-series
+  extraction (hundreds of scenes) is the benchmark workload. Deadline: end of semester.
+- **Order:** strata + matched-control curves on a pilot set -> full time series -> harmonic
+  model -> buildings. Greenfield only until the analysis is settled.
+
 ---
 
 ## 1. Goal and scope
