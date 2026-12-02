@@ -1,0 +1,10 @@
+data/
+outputs/
+*.tif
+__pycache__/
+*.egg-info/
+.venv/
+.ipynb_checkpoints/
+kubeconfig*
+*.kubeconfig
+.env
