@@ -50,7 +50,7 @@ def test_anomaly_zero_without_event_effect():
         s = 0.3 + 0.2 * np.sin(2 * np.pi * t.dayofyear / 365)
         for zone, off in (("core", 0.05), ("control", 0.0)):
             rows.append({"item_id": str(t), "datetime": t.isoformat(), "zone": zone, "cls": "tree",
-                         "clear_frac": 1.0, **{f"{i}_mean": s + off for i in ("ndvi", "ndmi", "nbr", "bsi")}})
+                         "clear_frac": 1.0, **{f"{i}_{st}": s + off for st in ("mean", "median") for i in ("ndvi", "ndmi", "nbr", "bsi")}})
     an = anomalies(pd.DataFrame(rows), pd.Timestamp("2024-05-21", tz="UTC"), 0.5, 30)
     assert an["anomaly"].abs().max() < 0.02
 
@@ -78,3 +78,20 @@ def test_harmonic_fit_and_recovery_synthetic():
     assert not dmg[0] and dmg[1] and dmg[2]
     assert 250 < rec[1] < 450      # recovers when the drop falls below ~2 SD (~0.04 of 0.2)
     assert rec[2] == -1            # never recovers
+
+
+def test_effective_offset_rule():
+    from tornadotrace.timeseries import effective_offset
+    base = {"offset_red": -0.1}
+    assert effective_offset(pd.Series({**base, "collection": "sentinel-2-l2a", "boa_offset_applied": True}), "red") == 0.0
+    assert effective_offset(pd.Series({**base, "collection": "sentinel-2-l2a", "boa_offset_applied": "True"}), "red") == 0.0
+    assert effective_offset(pd.Series({**base, "collection": "sentinel-2-c1-l2a", "boa_offset_applied": None}), "red") == -0.1
+    assert effective_offset(pd.Series({"offset_red": 0, "collection": "sentinel-2-l2a", "boa_offset_applied": False}), "red") == 0.0
+
+
+def test_indices_mask_nonphysical():
+    refl = np.full((7, 3), 0.1, "float32")
+    refl[0, 1] = -0.05          # negative blue -> all indices masked for that pixel
+    refl[3, 2] = 0.5
+    ix = indices(refl)
+    assert np.isnan(ix["ndvi"][1]) and np.isfinite(ix["ndvi"][2])

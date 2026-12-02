@@ -13,6 +13,7 @@ The pre-event noise band is +/- 2 SD of the pre-event anomalies (leave-one-out n
 Recovery at a milestone = 1 - anomaly(milestone) / anomaly(first week), using the median of
 scenes within --milestone-window days of the milestone date.
 
+Stratum statistic: median (robust to stray pixels); --stat mean is available.
 Indices: NDVI (greenness), NDMI (canopy/leaf moisture; note NDBI with B11/B08 == -NDMI),
 NBR (nir vs swir22, woody structure), BSI (bare soil / debris / construction).
 
@@ -50,13 +51,17 @@ MILESTONES = [("1 wk", 7), ("1 mo", 30), ("2 mo", 61), ("3 mo", 92), ("6 mo", 18
 def indices(refl: np.ndarray) -> dict:
     """refl: (7, N) float reflectance with NaN for masked."""
     bl, re, ni, s1, s2 = (refl[B[k]] for k in ("blue", "red", "nir", "swir16", "swir22"))
+    phys = (bl > 0) & (re > 0) & (ni > 0) & (s1 > 0) & (s2 > 0)  # non-physical -> masked
     with np.errstate(divide="ignore", invalid="ignore"):
-        return {
+        out = {
             "ndvi": (ni - re) / (ni + re),
             "ndmi": (ni - s1) / (ni + s1),
             "nbr": (ni - s2) / (ni + s2),
             "bsi": ((s1 + re) - (ni + bl)) / ((s1 + re) + (ni + bl)),
         }
+    for k, v in out.items():
+        out[k] = np.where(phys & (np.abs(v) <= 1), v, np.nan)
+    return out
 
 
 def load_refl(npz_path: Path, key="corridor"):
@@ -104,16 +109,17 @@ def cmd_stats(a):
             print(f"  {k}/{len(files)}", flush=True)
 
 
-def anomalies(st: pd.DataFrame, event: pd.Timestamp, min_clear: float, doy_window: int):
+def anomalies(st: pd.DataFrame, event: pd.Timestamp, min_clear: float, doy_window: int,
+              stat: str = "median"):
     st = st.copy()
     st["dt"] = pd.to_datetime(st["datetime"], utc=True)
     st = st[st.clear_frac >= min_clear]
     rows = []
     for (cls,), g in st.groupby(["cls"]):
         piv = g.pivot_table(index="dt", columns="zone",
-                            values=[f"{i}_mean" for i in INDICES])
+                            values=[f"{i}_{stat}" for i in INDICES])
         for ind in INDICES:
-            col = f"{ind}_mean"
+            col = f"{ind}_{stat}"
             if ("core" not in piv[col]) or ("control" not in piv[col]):
                 continue
             d = (piv[col]["core"] - piv[col]["control"]).dropna()
@@ -197,7 +203,7 @@ def cmd_curves(a):
     info = json.loads((ev / "event.json").read_text())
     event = pd.Timestamp(info["start_utc"])
     st = pd.read_csv(ev / "ts" / "scene_stats.csv")
-    an = anomalies(st, event, a.min_clear, a.doy_window)
+    an = anomalies(st, event, a.min_clear, a.doy_window, a.stat)
     rd = ev / "recovery"
     rd.mkdir(exist_ok=True)
     an.to_csv(rd / "anomalies.csv", index=False)
@@ -225,6 +231,7 @@ def main(argv=None):
     s.add_argument("--min-clear", type=float, default=0.5,
                    help="min clear share of a zone x class stratum for a scene to count")
     s.add_argument("--doy-window", type=int, default=30)
+    s.add_argument("--stat", choices=["median", "mean"], default="median")
     s.add_argument("--milestone-window", type=int, default=15)
     a = p.parse_args(argv)
     a.func(a)

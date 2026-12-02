@@ -159,6 +159,22 @@ def _select(a, ev, df):
 
 
 # ----------------------------------------------------------------------------- extract
+def effective_offset(row: pd.Series, band: str) -> float:
+    """Offset to apply to DN*scale.
+
+    Earth Search `sentinel-2-l2a` items flagged earthsearch:boa_offset_applied == True already
+    have the -1000 DN BOA offset removed from the pixel values, yet still list offset -0.1 in
+    raster:bands.  Applying it again makes dark pixels negative (verified for Greenfield 2022:
+    86% of clear blue values < 0 and water at -0.065 vs ~0.04 in every C1 year; with offset 0
+    the 1st-percentile blue is 0.027, matching C1's 0.025-0.027).  So: offset 0 for those items,
+    otherwise the listed raster:bands offset.  C1 items carry no flag and need the listed offset.
+    """
+    if row.get("collection") == "sentinel-2-l2a" and str(row.get("boa_offset_applied")) == "True":
+        return 0.0
+    off = row[f"offset_{band}"]
+    return 0.0 if off is None or pd.isna(off) else float(off)
+
+
 def _refl(dn, scale, offset):
     r = np.full(dn.shape, NODATA, np.int16)
     ok = dn > 0
@@ -196,13 +212,14 @@ def extract_scene(row: pd.Series, grid: dict, corridor_idx: np.ndarray, out_path
             if b == "scl":
                 scl20, scl10 = a20.ravel()[corridor_idx], a10
             else:
-                sc, of = row[f"scale_{b}"], row[f"offset_{b}"]
+                sc, of = row[f"scale_{b}"], effective_offset(row, b)
                 corr[k] = _refl(a20.ravel()[corridor_idx], sc, of)
                 town[k] = _refl(a10, sc, of)
     t1 = time.perf_counter()
     meta = {k: (None if pd.isna(row[k]) else row[k]) for k in
             ("item_id", "datetime", "collection", "processing_baseline", "boa_offset_applied")}
-    meta["scale_offset"] = {b: [row[f"scale_{b}"], row[f"offset_{b}"]] for b in BANDS}
+    meta["scale_offset"] = {b: [row[f"scale_{b}"], effective_offset(row, b)] for b in BANDS}
+    meta["listed_offset"] = {b: row[f"offset_{b}"] for b in BANDS}
     tmp = out_path.with_suffix(".tmp.npz")
     np.savez_compressed(tmp, corridor=corr, corridor_scl=scl20, town=town, town_scl=scl10,
                         meta=json.dumps(meta, default=str))
