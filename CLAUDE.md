@@ -47,6 +47,17 @@ design and the "cut" list in Section 1 where they conflict.
   extraction (hundreds of scenes) is the benchmark workload. Deadline: end of semester.
 - **Order:** strata + matched-control curves on a pilot set -> full time series -> harmonic
   model -> buildings. Greenfield only until the analysis is settled.
+- **Reflectance offset correction (overrides Section 4 "read scale/offset from raster:bands"):**
+  Earth Search `sentinel-2-l2a` items with `earthsearch:boa_offset_applied == True` already have
+  the -1000 DN offset removed but still list offset -0.1. Applying it again made 86% of clear
+  blue values negative in Greenfield 2022 scenes. Rule (`timeseries.effective_offset`): offset 0
+  for those items; the listed offset otherwise (C1 items). l2a items with baseline >= 04.00 and
+  flag False are excluded (contradictory metadata). Verified: 2022 dark-pixel blue p1 = 0.027 vs
+  C1 0.030. Mayfield (2021-2022) has the same mix of flags; apply the same rule there.
+- **NDBI (B11/B08) is exactly -NDMI**; report NDMI, NBR, BSI, NDVI instead. Indices are masked
+  where any band reflectance <= 0 or |index| > 1; curves use stratum medians.
+- **Leaf-off caveat:** tree contrast vanishes in Nov (6/18/30 mo milestones) because control trees
+  are leafless too; judge tree recovery on leaf-on milestones (May-Sep).
 
 ---
 
