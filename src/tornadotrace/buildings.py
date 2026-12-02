@@ -107,7 +107,8 @@ def main(argv=None):
             if px.size:
                 with np.errstate(all="ignore"):
                     lotz[:, b] = np.nanmedian(z[:, px], 1)
-        rec, dmg, early = recovery_days(lotz, days, SIGN[ix], a.z, a.damage_days, a.window_days)
+        rec, dmg, early = recovery_days(lotz, days, SIGN[ix], a.z, a.damage_days, a.window_days,
+                                        doy=dt.dt.day_of_year.values)
         bld[f"{ix}_early_z"] = early
         bld[f"{ix}_anomalous_1mo"] = dmg
         bld[f"{ix}_recovery_days"] = rec

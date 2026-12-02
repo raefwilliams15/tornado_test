@@ -155,9 +155,13 @@ def zscores(cube, fit, X, cls, ref_mask, chunk=200_000):
 
 
 def recovery_days(z: np.ndarray, days: np.ndarray, sign: int, zthr: float, damage_days: int,
-                  window_days: int, min_obs: int = 2):
+                  window_days: int, min_obs: int = 2, doy=None, season=(135, 260)):
     """Per-pixel recovery day (NaN = not damaged, -1 = not recovered by the end), damage flag,
-    early (first-month) median z.  A running-median window counts only with >= min_obs clear obs."""
+    early (first-month) median z.  A running-median window counts only with >= min_obs clear obs.
+    If doy (day of year per observation) is given, a recovery date is accepted only if at least one
+    valid window lying entirely in the leaf-on season (doy within `season`) follows it; otherwise the pixel
+    was still anomalous in the most recent leaf-on season and is reported as not recovered (-1).
+    Without this, leaf-off months (when undamaged vegetation is bare too) fake a late "recovery"."""
     zs = z * (-sign)  # damage -> negative for all indices
     post = days > 0
     first = post & (days <= damage_days)
@@ -184,7 +188,15 @@ def recovery_days(z: np.ndarray, days: np.ndarray, sign: int, zthr: float, damag
     good_after = valid & ~bad & after
     has = good_after.any(0)
     first_good = np.argmax(good_after, 0)
-    rec = np.full(zs.shape[1], -1.0, np.float32)  # -1: anomalous until the end of the record
+    if doy is not None:
+        lo, hi = season
+        dpost = np.asarray(doy)[tpost]
+        # whole running-median window inside the leaf-on season
+        in_season = ((dpost >= lo) & (dpost + window_days <= hi))[:, None]
+        sv = (valid & in_season).astype(np.int32)
+        exists_from = np.flip(np.cumsum(np.flip(sv, 0), 0), 0) > 0  # any leaf-on valid window at k..end
+        has &= exists_from[first_good, np.arange(zs.shape[1])]
+    rec = np.full(zs.shape[1], -1.0, np.float32)  # -1: anomalous until the end / last leaf-on season
     rec[has] = days[tpost[first_good[has]]]
     rec[~damaged] = np.nan
     return rec, damaged, early
@@ -200,6 +212,7 @@ def cmd_maps(a):
     dates = pd.read_csv(cd / "dates.csv")
     dt = pd.to_datetime(dates["datetime"], utc=True)
     days = ((dt - event).dt.total_seconds() / 86400).values
+    doy = dt.dt.day_of_year.values
     X = design(dt)
 
     c, r, w, h = grid["town_window_10m"]
@@ -221,7 +234,8 @@ def cmd_maps(a):
         cube = np.load(cd / f"town_{ix}.npy", mmap_mode="r")
         fit = np.load(cd / f"fit_town_{ix}.npz")
         z = next(zscores(cube, fit, X, lc_t, dist_t > a.ref_dist_m, chunk=cube.shape[1]))[1]
-        rec, dmg, early = recovery_days(z, days, SIGN[ix], a.z, a.damage_days, a.window_days)
+        rec, dmg, early = recovery_days(z, days, SIGN[ix], a.z, a.damage_days, a.window_days,
+                                        doy=doy)
         with rasterio.open(rd / f"town_recovery_days_{ix}.tif", "w", dtype="float32",
                            nodata=np.nan, **prof) as d:
             d.write(rec.reshape(h, w), 1)
@@ -241,7 +255,8 @@ def cmd_maps(a):
         recs, dmgs = [], []
         zone_med = {}
         for sl, zz in zscores(cube, fit, X, lc_c, zone_c == 4):
-            rr, dd, _ = recovery_days(zz, days, SIGN[ix], a.z, a.damage_days, a.window_days)
+            rr, dd, _ = recovery_days(zz, days, SIGN[ix], a.z, a.damage_days, a.window_days,
+                                      doy=doy)
             recs.append(rr); dmgs.append(dd)
             for cc in np.unique(lc_c[sl]):
                 for zn in (1, 2, 4):

@@ -95,3 +95,23 @@ def test_indices_mask_nonphysical():
     refl[3, 2] = 0.5
     ix = indices(refl)
     assert np.isnan(ix["ndvi"][1]) and np.isfinite(ix["ndvi"][2])
+
+
+def test_leaf_off_does_not_fake_recovery():
+    from tornadotrace.harmonic import recovery_days
+    dt = pd.Series(pd.date_range("2024-05-25", "2026-11-30", freq="5D", tz="UTC"))
+    event = pd.Timestamp("2024-05-21T20:00", tz="UTC")
+    days = ((dt - event).dt.total_seconds() / 86400).values
+    doy = dt.dt.day_of_year.values
+    leaf_on = (doy >= 135) & (doy <= 260)
+    # pixel 0: anomalous every summer (damaged trees), normal in leaf-off months
+    # pixel 1: anomalous only until the end of summer 2025, then normal (truly recovered)
+    z = np.zeros((len(dt), 2))
+    z[leaf_on, 0] = -5
+    z[leaf_on & (days < 480), 1] = -5
+    rec_naive, _, _ = recovery_days(z, days, -1, 2, 30, 60)
+    rec, dmg, _ = recovery_days(z, days, -1, 2, 30, 60, doy=doy)
+    assert dmg.all()
+    assert rec_naive[0] > 0          # without the rule: fake late recovery in autumn 2026
+    assert rec[0] == -1              # with the rule: not recovered
+    assert 400 < rec[1] < 560        # recovered after summer 2025
