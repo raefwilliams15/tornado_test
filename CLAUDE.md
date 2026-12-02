@@ -4,7 +4,17 @@
 
 **2026-12-02**
 - **First event: Greenfield, IA (May 21, 2024)** instead of Mayfield. Reason: leaf-on season gives a clear NDVI signal, and all its scenes come after the Sentinel-2 baseline 04.00 offset change. Mayfield follows once the pipeline works.
-- **Path geometry:** SPC paths are the primary geometry. NWS Damage Assessment Toolkit (DAT) surveyed tracks are used **as a check** (overlay / distance comparison), not as the primary geometry.
+- ~~Path geometry: SPC primary, DAT as a check.~~ Superseded the same day, see below.
+- **Path geometry: NWS DAT surveyed track is primary**, SPC straight line kept for comparison.
+  Reason: for Greenfield the SPC line (start->end, 2 vertices) runs a median 1.06 km and up to
+  2.37 km from the DAT track (135 vertices) and misses the town; the damage scar in Sentinel-2
+  sat entirely outside the SPC buffer. DAT source: `services.dat.noaa.gov` DamageViewer
+  FeatureServer layer 1 (Damage Lines). Greenfield = DAT objectid 2076745 (SPC rows
+  2405211357-01 + 2405211359-01; their combined start matches the DAT start).
+- **Collection:** `sentinel-2-c1-l2a` (uniform processing baseline; scale/offset read per asset).
+- **Scene selection:** baseline and recovery = closest qualifying scene to the target, with a
+  7-day tolerance in which the clearest wins (`--tie-days`); post = first qualifying scene.
+  Qualifying = buffer coverage >= 0.98 and valid_fraction >= 0.8.
 - **Local benchmark** runs in the Claude Code cloud container (4 cores, 15 GB). It is a "does it work" test. N=8 is oversubscribed there and must be labeled that way; it is not a scaling result.
 - Planned additions to the method (from review):
   - Control ring (for example 2-5 km outside the path) to separate seasonal change from damage; report path change minus control change.

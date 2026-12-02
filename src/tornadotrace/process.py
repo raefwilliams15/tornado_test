@@ -40,7 +40,7 @@ BANDS_10M = ["red", "green", "blue", "nir"]
 
 def zones(ev_dir: Path, crs, inner_m: float, outer_m: float) -> dict:
     buf = gpd.read_file(ev_dir / "buffer.geojson").to_crs(crs).geometry.iloc[0]
-    line = gpd.read_file(ev_dir / "spc_path.geojson").to_crs(crs).geometry.union_all()
+    line = gpd.read_file(ev_dir / "path_line.geojson").to_crs(crs).geometry.union_all()
     ring = line.buffer(outer_m).difference(line.buffer(inner_m))
     return {"path": buf, "control": ring}
 

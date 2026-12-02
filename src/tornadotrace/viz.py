@@ -54,7 +54,7 @@ def extent(transform, shape):
     return [x0, x0 + transform.a * shape[1], y0 + transform.e * shape[0], y0]
 
 
-def panels(axs, A, B, sl, tr, shape, path_geom, line_geom, la, lb, step):
+def panels(axs, A, B, sl, tr, shape, path_geom, line_geom, la, lb, step, spc_geom=None):
     ext = extent(tr, shape)
     s = (slice(sl[0].start, sl[0].stop, step), slice(sl[1].start, sl[1].stop, step))
     dndvi = B["ndvi"][s] - A["ndvi"][s]
@@ -71,6 +71,8 @@ def panels(axs, A, B, sl, tr, shape, path_geom, line_geom, la, lb, step):
         im = ax.imshow(img, extent=ext, interpolation="nearest", **(kw or {}))
         gpd.GeoSeries([path_geom]).boundary.plot(ax=ax, color="#d1242f", lw=0.8)
         gpd.GeoSeries([line_geom]).plot(ax=ax, color="#d1242f", lw=0.5, ls="--")
+        if spc_geom is not None:
+            gpd.GeoSeries([spc_geom]).plot(ax=ax, color="#6b7280", lw=0.9, ls=":")
         ax.set_xlim(ext[0], ext[1]); ax.set_ylim(ext[2], ext[3])
         ax.set_title(title, fontsize=9, color=INK)
         ax.set_xticks([]); ax.set_yticks([])
@@ -118,15 +120,20 @@ def main(argv=None):
         sys.exit("scenes are not on the same grid; refusing to difference them")
     crs, tr, shape = A["crs"], A["transform"], A["ndvi"].shape
     path_geom = gpd.read_file(ev / "buffer.geojson").to_crs(crs).geometry.iloc[0]
-    line_geom = gpd.read_file(ev / "spc_path.geojson").to_crs(crs).geometry.union_all()
+    line_geom = gpd.read_file(ev / "path_line.geojson").to_crs(crs).geometry.union_all()
+    spc_file = ev / "spc_path.geojson"
+    spc_geom = (gpd.read_file(spc_file).to_crs(crs).geometry.union_all()
+                if spc_file.exists() else None)
+    src = json.loads((ev / "event.json").read_text()).get("source", "spc").upper()
     figs = ev / "figures"; figs.mkdir(exist_ok=True)
     tag = f"{a.a}_vs_{a.b}"
 
     # overview
     fig, axs = plt.subplots(1, 5, figsize=(22, 5.2), constrained_layout=True)
     panels(axs, A, B, (slice(0, shape[0]), slice(0, shape[1])), tr, shape,
-           path_geom, line_geom, a.a, a.b, step=4)
-    fig.suptitle(f"{a.event}: {a.a} vs {a.b} (red = 1 km study-area buffer, dashed = SPC line)",
+           path_geom, line_geom, a.a, a.b, step=4, spc_geom=spc_geom)
+    fig.suptitle(f"{a.event}: {a.a} vs {a.b} (red = study-area buffer around {src} track, "
+                 f"grey dotted = SPC straight line)",
                  fontsize=11, color=INK)
     fig.savefig(figs / f"overview_{tag}.png", dpi=a.dpi); plt.close(fig)
 
@@ -140,7 +147,7 @@ def main(argv=None):
     ztr = rasterio.windows.transform(Window(c0, r0, c1 - c0, r1 - r0), tr)
     fig, axs = plt.subplots(1, 5, figsize=(22, 4.9), constrained_layout=True)
     panels(axs, A, B, (slice(r0, r1), slice(c0, c1)), ztr, (r1 - r0, c1 - c0),
-           path_geom, line_geom, a.a, a.b, step=1)
+           path_geom, line_geom, a.a, a.b, step=1, spc_geom=spc_geom)
     fig.suptitle(f"{a.event}: zoom {2 * a.zoom_half_m / 1000:.0f} km around "
                  f"({a.zoom_lat:.3f}, {a.zoom_lon:.3f})", fontsize=11, color=INK)
     fig.savefig(figs / f"zoom_{tag}.png", dpi=a.dpi); plt.close(fig)
@@ -155,7 +162,7 @@ def main(argv=None):
         ax.axhline(0, color=MUTED, lw=0.8)
         ax.axvspan(0, 1, color="#d1242f", alpha=0.08, lw=0)
         ax.text(0.5, ax.get_ylim()[1], "buffer", ha="center", va="top", fontsize=8, color=MUTED)
-        ax.set_xlabel("distance from SPC path line (km)", color=INK)
+        ax.set_xlabel(f"distance from {src} track (km)", color=INK)
         ax.set_ylabel(f"{lab} ({a.b} − {a.a})", color=INK)
         ax.grid(color=GRID, lw=0.6); ax.set_axisbelow(True)
         for s in ("top", "right"):

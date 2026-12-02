@@ -8,7 +8,7 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
   "geopandas", "rasterio", "pystac-client", "shapely", "pyproj", "numpy",
-  "pandas", "matplotlib", "xarray", "rioxarray", "psutil",
+  "pandas", "requests", "matplotlib", "xarray", "rioxarray", "psutil",
 ]
 
 [project.optional-dependencies]
