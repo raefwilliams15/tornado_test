@@ -45,7 +45,8 @@ CLASSES = {10: "tree", 30: "grass", 40: "crop", 50: "built"}
 ZONE_NAMES = {1: "core", 2: "mid", 4: "control"}
 INDICES = ["ndvi", "ndmi", "nbr", "bsi"]
 MILESTONES = [("1 wk", 7), ("1 mo", 30), ("2 mo", 61), ("3 mo", 92), ("6 mo", 183),
-              ("12 mo", 365), ("18 mo", 548), ("24 mo", 730), ("30 mo", 913)]
+              ("12 mo", 365), ("18 mo", 548), ("24 mo", 730), ("30 mo", 913),
+              ("36 mo", 1096), ("42 mo", 1278)]
 
 
 def indices(refl: np.ndarray) -> dict:
@@ -183,6 +184,8 @@ def plot_curves(an, ms, event, out_dir: Path, event_id: str):
                 ax.plot(sm.index, sm.values, color="#1d4ed8", lw=2)
             ax.axvline(event, color="#d1242f", lw=1.2)
             for lab, day in MILESTONES:
+                if event + pd.Timedelta(days=day) > g.dt.max():
+                    continue
                 ax.axvline(event + pd.Timedelta(days=day), color=GRID, lw=0.8, zorder=0)
                 if cls == order[0]:
                     ax.text(event + pd.Timedelta(days=day), 1.02, lab, transform=ax.get_xaxis_transform(),

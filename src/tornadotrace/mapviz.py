@@ -43,11 +43,10 @@ def background(ev: Path, date_prefix: str):
     return np.clip(rgb / 0.25, 0, 1) ** 0.8
 
 
-def overlays(ax, ev, crs, extent):
+def overlays(ax, ev, crs, extent, pts=None):
     line = gpd.read_file(ev / "path_line.geojson").to_crs(crs)
     line.plot(ax=ax, color="#111827", lw=0.6, ls="--")
-    pts = Path("data/dat_raw/greenfield_points.geojson")
-    if pts.exists():
+    if pts is not None and Path(pts).exists():
         p = gpd.read_file(pts).to_crs(crs)
         p.plot(ax=ax, color="none", edgecolor="#111827", markersize=5, lw=0.4)
     ax.set_xlim(extent[0], extent[1]); ax.set_ylim(extent[2], extent[3])
@@ -59,7 +58,10 @@ def main(argv=None):
     p.add_argument("--event", required=True)
     p.add_argument("--out", default="outputs")
     p.add_argument("--indices", nargs="+", default=["ndmi", "ndvi"])
-    p.add_argument("--background-date", default="2024-05-18")
+    p.add_argument("--background-date", default="2024-05-18",
+                   help="pre-event scene date (YYYY-MM-DD) for the true-colour background")
+    p.add_argument("--dat-points", help="DAT damage points GeoJSON to overlay")
+    p.add_argument("--not-rec-label", default="not recovered by Nov 2026")
     p.add_argument("--zlim", type=float, default=6)
     p.add_argument("--core-m", type=float, default=250, help="zone for legend percentages")
     p.add_argument("--keep-crop", action="store_true", help="also show cropland pixels")
@@ -83,13 +85,20 @@ def main(argv=None):
         z = snap["z"] * (-SIGN[ix])  # damage negative for every index
         z[:, crop] = np.nan  # cropland: rotation dominates, per-pixel model not meaningful
         labels = list(snap["labels"])
-        fig, axs = plt.subplots(3, 3, figsize=(13, 13.6), constrained_layout=True)
+        keep = [k for k in range(len(labels)) if np.isfinite(z[k]).any()]  # milestones with data
+        z, labels = z[keep], [labels[k] for k in keep]
+        ncol = 3 if len(labels) <= 9 else 4
+        nrow = int(np.ceil(len(labels) / ncol))
+        fig, axs = plt.subplots(nrow, ncol, figsize=(4.33 * ncol, 4.53 * nrow + 0.5),
+                                constrained_layout=True, squeeze=False)
+        for ax in axs.ravel()[len(labels):]:
+            ax.axis("off")
         for ax, zi, lab in zip(axs.ravel(), z, labels):
             if bg is not None:
                 ax.imshow(bg, extent=extent, alpha=0.35)
             im = ax.imshow(np.ma.masked_invalid(zi), extent=extent, cmap="RdBu",
                            vmin=-a.zlim, vmax=a.zlim, interpolation="nearest", alpha=0.9)
-            overlays(ax, ev, grid["crs"], extent)
+            overlays(ax, ev, grid["crs"], extent, a.dat_points)
             ax.set_title(lab, fontsize=11, color=INK)
         cb = fig.colorbar(im, ax=axs, shrink=0.5, location="bottom")
         cb.set_label(f"{ix.upper()} departure from the pixel's normal seasonal value "
@@ -113,13 +122,13 @@ def main(argv=None):
             ax.imshow(bg, extent=extent)
         ax.imshow(np.ma.masked_invalid(cat), extent=extent, cmap=cmap,
                   norm=BoundaryNorm(np.arange(-0.5, len(BINS) + 1), cmap.N), interpolation="nearest")
-        overlays(ax, ev, grid["crs"], extent)
+        overlays(ax, ev, grid["crs"], extent, a.dat_points)
         dmg_core = np.isfinite(rec) & core
         n_d = int(dmg_core.sum())
         counts = [int(((cat == k) & core).sum()) for k in range(len(BINS) + 1)]
         handles = [Patch(color=SEQ[k], label=f"recovered {lab}  ({100 * counts[k] / n_d:.0f}%)")
                    for k, (_, _, lab) in enumerate(BINS)]
-        handles.append(Patch(color=NOT_REC, label=f"not recovered by Nov 2026  "
+        handles.append(Patch(color=NOT_REC, label=f"{a.not_rec_label}  "
                                                   f"({100 * counts[-1] / n_d:.0f}%)"))
         ax.legend(handles=handles, loc="lower right", fontsize=9, framealpha=0.92,
                   title=f"within {a.core_m:g} m of track: {n_d:,} damaged px\n"

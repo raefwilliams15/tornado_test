@@ -235,7 +235,7 @@ def cmd_maps(a):
         fit = np.load(cd / f"fit_town_{ix}.npz")
         z = next(zscores(cube, fit, X, lc_t, dist_t > a.ref_dist_m, chunk=cube.shape[1]))[1]
         rec, dmg, early = recovery_days(z, days, SIGN[ix], a.z, a.damage_days, a.window_days,
-                                        doy=doy)
+                                        doy=doy, season=tuple(a.season))
         with rasterio.open(rd / f"town_recovery_days_{ix}.tif", "w", dtype="float32",
                            nodata=np.nan, **prof) as d:
             d.write(rec.reshape(h, w), 1)
@@ -256,7 +256,7 @@ def cmd_maps(a):
         zone_med = {}
         for sl, zz in zscores(cube, fit, X, lc_c, zone_c == 4):
             rr, dd, _ = recovery_days(zz, days, SIGN[ix], a.z, a.damage_days, a.window_days,
-                                      doy=doy)
+                                      doy=doy, season=tuple(a.season))
             recs.append(rr); dmgs.append(dd)
             for cc in np.unique(lc_c[sl]):
                 for zn in (1, 2, 4):
@@ -310,6 +310,9 @@ def main(argv=None):
             s.add_argument("--window-days", type=int, default=60)
             s.add_argument("--milestone-window", type=int, default=15)
             s.add_argument("--ref-dist-m", type=float, default=2000)
+            s.add_argument("--season", type=int, nargs=2, default=[135, 260], metavar=("DOY0", "DOY1"),
+                           help="leaf-on day-of-year window for recovery confirmation "
+                                "(Iowa default 135-260; set per region)")
     a = p.parse_args(argv)
     a.func(a)
 

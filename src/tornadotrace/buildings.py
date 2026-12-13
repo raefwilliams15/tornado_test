@@ -53,6 +53,8 @@ def main(argv=None):
     p.add_argument("--damage-days", type=int, default=30)
     p.add_argument("--window-days", type=int, default=60)
     p.add_argument("--milestone-window", type=int, default=15)
+    p.add_argument("--season", type=int, nargs=2, default=[135, 260], metavar=("DOY0", "DOY1"),
+                   help="leaf-on day-of-year window (same as harmonic maps)")
     a = p.parse_args(argv)
 
     ev = Path(a.out) / a.event
@@ -108,7 +110,7 @@ def main(argv=None):
                 with np.errstate(all="ignore"):
                     lotz[:, b] = np.nanmedian(z[:, px], 1)
         rec, dmg, early = recovery_days(lotz, days, SIGN[ix], a.z, a.damage_days, a.window_days,
-                                        doy=dt.dt.day_of_year.values)
+                                        doy=dt.dt.day_of_year.values, season=tuple(a.season))
         bld[f"{ix}_early_z"] = early
         bld[f"{ix}_anomalous_1mo"] = dmg
         bld[f"{ix}_recovery_days"] = rec
