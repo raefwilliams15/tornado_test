@@ -1,0 +1,24 @@
+{
+  "event": "greenfield",
+  "spc_om": "2405211357-01,2405211359-01",
+  "dat_bbox": [
+    -95.2,
+    40.7,
+    -94.2,
+    41.5
+  ],
+  "dat_objectid": "2076745",
+  "tile": "15TUF",
+  "town_lonlat": [
+    -94.461,
+    41.305
+  ],
+  "start": "2021-01-01",
+  "end": "2026-12-01",
+  "season": [
+    135,
+    260
+  ],
+  "background_date": "2024-05-18",
+  "not_rec_label": "not recovered by Nov 2026"
+}

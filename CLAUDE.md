@@ -229,3 +229,20 @@ Do not leave idle or sleeping pods running. Use Jobs, set TTL (`ttlSecondsAfterF
 - The 1 km buffer is a study area, not a damage footprint.
 - Benchmark results depend on S3 bandwidth and cluster load at the time. Record the date and time of each run.
 - Sentinel-2 tile boundaries: a path can cross more than one MGRS tile, and scenes from different tiles may mean mosaicking or a per-tile analysis. Decide per event and document it.
+
+**2026-12-13: second event, benchmark dropped, Nautilus deployment.**
+- **Formal scaling benchmark dropped** (user decision). Extraction still runs in parallel as
+  an Indexed Job; per-stage times and node names are logged, no speedup study.
+- **Second event: Rolling Fork, MS** (2023-03-24 EF4). DAT objectid 1734283 = SPC
+  2303241857-01 (same start/end). Track crosses MGRS 15SXS / 15SYS / 16SBB; **tile 15SXS** is
+  used: it covers the town and ~490 of 645 DAT points incl. all EF4 points (first ~25 km of the
+  95 km track). Period 2020-01 -> now (3.2 yr pre-event). WorldCover needs two tiles
+  (N30W093 + N33W093), now stitched. Leaf-on season set to DOY 110-285 (Mississippi; Iowa
+  135-260). Footprints are 95% OpenStreetMap (current), not pre-event outlines: destroyed and
+  unrebuilt houses may be missing.
+- **Nautilus:** namespace `gp-engine-mizzou-dsa-cloud` (shared class namespace, quota 200
+  pods, no GPUs). Storage `rook-cephfs-central` (RWX). Code goes to
+  gitlab.nrp-nautilus.io/raefwilliams15/tornadorecovery by a fresh copy (no GitHub history);
+  image built by GitLab CI (Kaniko). Stages: prep Job, extract Indexed Job (8 pods), analyze
+  Job (`tornadotrace.pipeline`, `k8s/render.py`, `docs/NAUTILUS.md`). Final numbers must come
+  from the Nautilus run; container runs are development runs.

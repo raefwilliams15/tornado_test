@@ -1,0 +1,47 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: tornado-rpwzkd-greenfield-analyze
+  labels:
+    app: tornadotrace
+    owner: rpwzkd
+    event: greenfield
+    stage: analyze
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: tornadotrace
+        owner: rpwzkd
+        event: greenfield
+        stage: analyze
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: analyze
+        image: gitlab-registry.nrp-nautilus.io/raefwilliams15/tornadorecovery:latest
+        imagePullPolicy: Always
+        workingDir: /work
+        command: ["python", "-m", "tornadotrace.pipeline"]
+        args: ["analyze", "--config", "/opt/tornadotrace/configs/greenfield.json"]
+        env:
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: OMP_NUM_THREADS
+          value: "4"
+        - name: OPENBLAS_NUM_THREADS
+          value: "4"
+        resources:
+          requests: {cpu: "4", memory: 16Gi}
+          limits: {cpu: "4", memory: 16Gi}
+        volumeMounts:
+        - name: data
+          mountPath: /work
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: tornado-rpwzkd-data

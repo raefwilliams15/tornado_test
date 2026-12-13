@@ -265,9 +265,14 @@ def _load(a):
 def cmd_extract(a):
     ev, df = _load(a)
     _init(str(ev))
+    n_err = 0
     for _, r in df.iloc[a.index::a.count].iterrows():
         res = _task(r.to_dict())
+        n_err += "error" in res
         print(json.dumps(res, default=str), flush=True)
+    if n_err:  # non-zero exit so a Kubernetes Job retries; finished scenes are skipped on retry
+        print(f"{n_err} scene(s) failed", flush=True)
+        return 1
 
 
 def cmd_run(a):
@@ -321,7 +326,7 @@ def main(argv=None):
                 s.add_argument("--workers", type=int, default=4)
                 s.set_defaults(func=cmd_run)
     a = p.parse_args(argv)
-    a.func(a)
+    return a.func(a)
 
 
 if __name__ == "__main__":

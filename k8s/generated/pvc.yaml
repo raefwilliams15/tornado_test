@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tornado-rpwzkd-data
+  labels:
+    app: tornadotrace
+    owner: rpwzkd
+spec:
+  storageClassName: rook-cephfs-central
+  accessModes: ["ReadWriteMany"]
+  resources:
+    requests:
+      storage: 120Gi

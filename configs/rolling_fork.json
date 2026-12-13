@@ -1,0 +1,24 @@
+{
+  "event": "rolling_fork",
+  "spc_om": "2303241857-01",
+  "dat_bbox": [
+    -91.2,
+    32.7,
+    -89.9,
+    33.4
+  ],
+  "dat_objectid": "1734283",
+  "tile": "15SXS",
+  "town_lonlat": [
+    -90.878,
+    32.906
+  ],
+  "start": "2020-01-01",
+  "end": "2026-12-13",
+  "season": [
+    110,
+    285
+  ],
+  "background_date": "2023-02-09",
+  "not_rec_label": "not recovered by Dec 2026"
+}

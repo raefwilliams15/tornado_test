@@ -1,0 +1,35 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: tornado-rpwzkd-results
+  labels:
+    app: tornadotrace
+    owner: rpwzkd
+    stage: results
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 7200
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: tornadotrace
+        owner: rpwzkd
+        stage: results
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: results
+        image: python:3.13-slim
+        command: ["sleep", "7000"]
+        workingDir: /work
+        resources:
+          requests: {cpu: "500m", memory: 1Gi}
+          limits: {cpu: "500m", memory: 1Gi}
+        volumeMounts:
+        - name: data
+          mountPath: /work
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: tornado-rpwzkd-data

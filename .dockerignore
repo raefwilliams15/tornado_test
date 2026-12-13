@@ -1,0 +1,12 @@
+.git
+.venv
+data
+outputs
+results
+notebooks
+**/__pycache__
+**/*.egg-info
+*.tif
+kubeconfig*
+*.kubeconfig
+.env

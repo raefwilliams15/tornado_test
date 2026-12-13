@@ -1,0 +1,53 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: tornado-rpwzkd-greenfield-extract
+  labels:
+    app: tornadotrace
+    owner: rpwzkd
+    event: greenfield
+    stage: extract
+spec:
+  completionMode: Indexed
+  completions: 8
+  parallelism: 8
+  backoffLimitPerIndex: 3
+  maxFailedIndexes: 8
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: tornadotrace
+        owner: rpwzkd
+        event: greenfield
+        stage: extract
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: extract
+        image: gitlab-registry.nrp-nautilus.io/raefwilliams15/tornadorecovery:latest
+        imagePullPolicy: Always
+        workingDir: /work
+        command: ["python", "-m", "tornadotrace.pipeline"]
+        args: ["extract", "--config", "/opt/tornadotrace/configs/greenfield.json"]
+        env:
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: OMP_NUM_THREADS
+          value: "2"
+        - name: OPENBLAS_NUM_THREADS
+          value: "2"
+        - name: TT_COUNT
+          value: "8"
+        resources:
+          requests: {cpu: "2", memory: 6Gi}
+          limits: {cpu: "2", memory: 6Gi}
+        volumeMounts:
+        - name: data
+          mountPath: /work
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: tornado-rpwzkd-data
