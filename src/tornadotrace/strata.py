@@ -75,13 +75,28 @@ def make_grid(ref_href: str, line_geom, outer_m: float, margin_m: float,
             "town_window_10m": town, "town_lonlat": list(town_lonlat)}
 
 
-def landcover(grid: dict, lonlat) -> np.ndarray:
-    url = WORLDCOVER_URL.format(tile=worldcover_tile(*lonlat))
+def worldcover_tiles(grid: dict) -> list[str]:
+    """All 3x3-degree WorldCover tiles touched by the grid (an area can straddle tile edges,
+    e.g. Rolling Fork sits just south of 33N)."""
+    from rasterio.warp import transform_bounds
+    h, w = grid["shape_10m"]
+    t = Affine(*grid["transform_10m"])
+    x0, y1 = t * (0, 0)
+    x1, y0 = t * (w, h)
+    lo0, la0, lo1, la1 = transform_bounds(grid["crs"], "EPSG:4326", x0, y0, x1, y1)
+    return sorted({worldcover_tile(lo, la)
+                   for lo in np.arange(np.floor(lo0 / 3) * 3, lo1, 3) + 0.5
+                   for la in np.arange(np.floor(la0 / 3) * 3, la1, 3) + 0.5})
+
+
+def landcover(grid: dict) -> np.ndarray:
     shape = tuple(grid["shape_10m"])
     out = np.zeros(shape, np.uint8)
-    with gdal_env(), rasterio.open(url) as src:
-        reproject(rasterio.band(src, 1), out, dst_transform=Affine(*grid["transform_10m"]),
-                  dst_crs=grid["crs"], resampling=Resampling.nearest)
+    for tile in worldcover_tiles(grid):
+        with gdal_env(), rasterio.open(WORLDCOVER_URL.format(tile=tile)) as src:
+            reproject(rasterio.band(src, 1), out, dst_transform=Affine(*grid["transform_10m"]),
+                      dst_crs=grid["crs"], resampling=Resampling.nearest,
+                      src_nodata=0, dst_nodata=0, init_dest_nodata=False)
     return out
 
 
@@ -160,8 +175,8 @@ def main(argv=None):
     other_geom = others.geometry.union_all() if len(others) else None
     grid["other_tracks_excluded"] = others["objectid"].astype(int).tolist()
 
-    lonlat = gpd.GeoSeries([own_geom.centroid], crs=crs).to_crs(4326).iloc[0].coords[0]
-    lc10 = landcover(grid, lonlat)
+    grid["worldcover_tiles"] = worldcover_tiles(grid)
+    lc10 = landcover(grid)
     lc20 = majority_20m(lc10)
 
     out = {}
