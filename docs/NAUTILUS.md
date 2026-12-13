@@ -12,6 +12,7 @@ named `tornado-rpwzkd-...` and labelled `app=tornadotrace`).
 | prep | Job `tornado-rpwzkd-<event>-prep` | 1 x (2 CPU, 6 Gi) | SPC paths, DAT track + damage points, buffer, land cover / zones, scene list, building footprints |
 | extract | Indexed Job `tornado-rpwzkd-<event>-extract` | 8 x (2 CPU, 6 Gi) | one file per Sentinel-2 scene; pod K does scenes K, K+8, K+16, ... |
 | analyze | Job `tornado-rpwzkd-<event>-analyze` | 1 x (4 CPU, 16 Gi) | recovery curves, per-pixel model, maps, building table |
+| compare | Job `tornado-rpwzkd-compare` (after both events) | 1 x (1 CPU, 2 Gi) | `results/comparison/` |
 | results | Job `tornado-rpwzkd-results` (waits 2 h) | 1 x (0.5 CPU, 1 Gi) | nothing: used to `kubectl cp` results off the volume |
 
 No GPU is used. Every stage only reads public data (Earth Search STAC + Sentinel-2 on AWS S3,
@@ -95,6 +96,20 @@ kubectl apply -f k8s/generated/rolling_fork-analyze.yaml
 kubectl logs -f job/tornado-rpwzkd-rolling-fork-analyze
 ```
 
+The analyze log ends with the summary tables, and the analyze Job copies every figure and
+table into `results/rolling_fork/` on the volume.
+
+Repeat section 3 with `greenfield` in place of `rolling_fork`. Then, once both analyze Jobs
+are complete, the comparison:
+
+```bash
+kubectl apply -f k8s/generated/compare.yaml
+```
+
+```bash
+kubectl logs -f job/tornado-rpwzkd-compare
+```
+
 Every log line has a timestamp, and each stage prints the node it ran on and its total time:
 save the logs for the write-up, e.g.
 
@@ -113,15 +128,16 @@ POD=$(kubectl get pod -l job-name=tornado-rpwzkd-results -o jsonpath='{.items[0]
 ```
 
 ```bash
-kubectl cp $POD:/work/outputs/rolling_fork/recovery results/rolling_fork
+kubectl cp $POD:/work/results results_nautilus
 ```
 
 ```bash
 kubectl delete job tornado-rpwzkd-results
 ```
 
-`recovery/` holds every figure and table (about 200 MB). The raw per-scene files and cubes
-(~10-20 GB per event) stay on the volume; do not copy them into git.
+`results_nautilus/` then holds `rolling_fork/`, `greenfield/` and `comparison/` (figures and
+tables, a few MB each). Copy them over `results/` in the repo and commit. The raw per-scene
+files and cubes (~10-20 GB per event) stay on the volume; do not copy them into git.
 
 ## 5. Re-running and troubleshooting
 
