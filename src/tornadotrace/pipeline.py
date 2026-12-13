@@ -4,7 +4,8 @@ Stages (the same commands run locally and in the Kubernetes Jobs, see k8s/render
   prep     SPC download, DAT tracks, buffer, strata, scene search, DAT points, footprints
   extract  per-scene extraction.  --index K --count N takes scenes K, K+N, ... (Indexed Job);
            defaults come from JOB_COMPLETION_INDEX / TT_COUNT, else all scenes in one process
-  analyze  recovery curves, harmonic cube/fit/maps, town maps, building table
+  analyze  recovery curves, harmonic cube/fit/maps, town maps, building table, summary
+           tables; copies figures/tables into results/<event>/
   all      prep, extract (local process pool, --workers), analyze
 
 Every stage reads and writes under the current directory: data/ (inputs) and outputs/<event>/.
@@ -125,6 +126,7 @@ def analyze(c: dict):
                     "--not-rec-label", c["not_rec_label"]])
     call("buildings", ["--event", e, "--footprints", f"data/overture/{e}_buildings.geojson",
                        "--dat-points", f"data/dat_raw/{e}_points.geojson", "--season", *season])
+    call("summary", ["event", "--event", e])
 
 
 def main(argv=None):
