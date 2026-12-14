@@ -27,7 +27,7 @@ DEFAULTS = dict(
     storage="120Gi",
     pull_secret="",
     # Nodes to keep pods off. yge-nrp-01.kreonet.net (South Korea) read Sentinel-2 from AWS
-    # us-west-2 ~20x slower than US nodes in the first Nautilus run (2026-12-13).
+    # us-west-2 in minutes per scene vs ~7 s on US nodes in the first Nautilus run (2026-12-13).
     avoid_nodes="yge-nrp-01.kreonet.net",
 )
 # requests == limits (NRP policy).  Sized from the runs in the 4-core / 15 GB dev container.
