@@ -150,6 +150,12 @@ files and cubes (~10-20 GB per event) stay on the volume; do not copy them into 
 - **An extraction pod failed:** its log shows which scene failed; the Job retries that pod up
   to 3 times and already-extracted scenes are skipped.
 
+- **A few extraction pods are much slower than the rest:** check their node with
+  `kubectl get pods -o wide`. In the first run, the node `yge-nrp-01.kreonet.net` (South
+  Korea) did 2-3 scenes in 12 min while US nodes did 32 in under 10 min: every read goes to
+  AWS us-west-2. That node is now excluded (`avoid_nodes` in `k8s/render.py`). To move a slow
+  run: `kubectl delete job <extract job>`, then apply it again; finished scenes are skipped.
+
 ## 6. Clean up (required by NRP policy)
 
 Finished Jobs delete themselves after 24 h. To remove everything of ours right away:

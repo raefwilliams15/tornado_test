@@ -19,6 +19,15 @@ spec:
         stage: analyze
     spec:
       restartPolicy: Never
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: NotIn
+                values:
+                - yge-nrp-01.kreonet.net
       containers:
       - name: analyze
         image: gitlab-registry.nrp-nautilus.io/raefwilliams15/tornadorecovery:latest

@@ -26,6 +26,9 @@ DEFAULTS = dict(
     storage_class="rook-cephfs-central",
     storage="120Gi",
     pull_secret="",
+    # Nodes to keep pods off. yge-nrp-01.kreonet.net (South Korea) read Sentinel-2 from AWS
+    # us-west-2 ~20x slower than US nodes in the first Nautilus run (2026-12-13).
+    avoid_nodes="yge-nrp-01.kreonet.net",
 )
 # requests == limits (NRP policy).  Sized from the runs in the 4-core / 15 GB dev container.
 RES = {
@@ -63,6 +66,22 @@ spec:
 """
 
 
+def _affinity(o) -> str:
+    nodes = [n for n in o.avoid_nodes.split(",") if n]
+    if not nodes:
+        return ""
+    vals = "".join(f"\n                - {n}" for n in nodes)
+    return f"""      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: NotIn
+                values:{vals}
+"""
+
+
 def _container(o, stage: str, args: list[str], extra_env: str = "",
                command: str = '["python", "-m", "tornadotrace.pipeline"]') -> str:
     cpu, mem = RES[stage]
@@ -71,7 +90,7 @@ def _container(o, stage: str, args: list[str], extra_env: str = "",
     arglist = ", ".join(f'"{a}"' for a in args)
     return f"""    spec:
       restartPolicy: Never
-{pull}      containers:
+{pull}{_affinity(o)}      containers:
       - name: {stage}
         image: {o.image}
         imagePullPolicy: Always
