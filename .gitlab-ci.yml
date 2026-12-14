@@ -27,4 +27,6 @@ build-image:
         - src/**/*
         - configs/**/*
         - tests/**/*
-    - when: manual
+    # "Run pipeline" button in Build -> Pipelines forces a build; pushes that only touch
+    # docs, k8s/ or results/ create no pipeline (the image would be identical).
+    - if: $CI_PIPELINE_SOURCE == "web"
