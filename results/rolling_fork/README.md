@@ -1,7 +1,8 @@
 # Rolling Fork, MS (EF4, 2023-03-24): recovery results
 
-Development run of 2026-12-13 in the project's container image (the same image and commands as
-the Nautilus Jobs; the graded numbers come from the Nautilus run). 256 Sentinel-2 scenes,
+**Computed on Nautilus** (NRP Kubernetes, namespace gp-engine-mizzou-dsa-cloud, 2026-12-13/14;
+Job logs in `../nautilus_logs/`): prep Job, 8-pod Indexed extraction Job, analyze Job. The
+Nautilus run reproduced the development run in the container image exactly. 256 Sentinel-2 scenes,
 Jan 2020 - Dec 2026, tile 15SXS (104 before the tornado, 152 after). Config:
 `configs/rolling_fork.json`. Every number below comes from the files in this folder.
 

@@ -1,6 +1,9 @@
 # Greenfield, IA (EF4, 2024-05-21): recovery results
 
-Generated 2026-12-02 from 438 Sentinel-2 scenes (Jan 2021 - Dec 2026, tile 15TUF; 234 before
+**Computed on Nautilus** (NRP Kubernetes, namespace gp-engine-mizzou-dsa-cloud, 2026-12-14;
+Job logs in `../nautilus_logs/`). The Nautilus run reproduced the development run of 2026-12-02
+exactly: same 438 scenes, same per-pixel damage counts, and the same summary and building
+tables. Generated from 438 Sentinel-2 scenes (Jan 2021 - Dec 2026, tile 15TUF; 234 before
 the tornado). Every number here comes from the files in this folder; commands are in
 `CLAUDE.md` / module `--help`.
 

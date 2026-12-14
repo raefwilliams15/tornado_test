@@ -1,7 +1,7 @@
 # Greenfield vs Rolling Fork
 
 Made by `python -m tornadotrace.summary compare --events greenfield rolling_fork` from the
-per-event result folders. Development runs (container); the Nautilus run replaces them.
+per-event result folders, as the `tornado-rpwzkd-compare` Job on Nautilus (2026-12-14).
 
 | | Greenfield, IA | Rolling Fork, MS |
 |---|---|---|
