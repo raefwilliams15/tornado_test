@@ -20,7 +20,7 @@ spec:
       restartPolicy: Never
       containers:
       - name: results
-        image: python:3.13-slim
+        image: gitlab-registry.nrp-nautilus.io/raefwilliams15/tornadorecovery:latest
         command: ["sleep", "7000"]
         workingDir: /work
         resources:

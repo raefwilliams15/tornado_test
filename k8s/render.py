@@ -179,7 +179,8 @@ spec:
 
 def results(o) -> str:
     """A Job (not a bare pod) that just waits, so you can `kubectl cp` results off the volume.
-    activeDeadlineSeconds stops it after 2 h even if you forget to delete it."""
+    activeDeadlineSeconds stops it after 2 h even if you forget to delete it.  Uses the project
+    image: python:3.13-slim from Docker Hub hung in "Pulling image" on 2026-12-14."""
     name = k8s_name("tornado", o.user, "results")
     cpu, mem = RES["results"]
     return f"""apiVersion: batch/v1
@@ -204,7 +205,7 @@ spec:
       restartPolicy: Never
       containers:
       - name: results
-        image: python:3.13-slim
+        image: {o.image}
         command: ["sleep", "7000"]
         workingDir: /work
         resources:
